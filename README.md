@@ -1,7 +1,7 @@
 # PCB ANSYS Material & Stack-up Generator
 # PCB 材料 ANSYS 热-力耦合参数与多叠层等效生成器
 
-[中文说明](#中文说明) | [English Documentation](#english-documentation) [![Online Demo](https://shields.io)](https://<lvwan-w>.github.io/pcb-ansys-material-generator/)
+[中文说明](#中文说明) | [English Documentation](#english-documentation) [![Online Demo](https://shields.io)](https://lvwan-w.github.io/pcb-ansys-material-generator/)
 
 
 ---
