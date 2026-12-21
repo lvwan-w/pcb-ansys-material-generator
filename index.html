@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PCB ANSYS 材料曲线与多叠层等效参数生成器</title>
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --card: #ffffff;
+    --primary: #1a56db;
+    --primary-hover: #1e429f;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #d1d5db;
+    --accent-bg: #eff6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+  }
+  .container { max-width: 1340px; margin: 0 auto; }
+  .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; color: #111827; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .preset-box { display: flex; align-items: center; gap: 8px; background: var(--card); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); }
+  .preset-box label { font-size: 13px; font-weight: 600; color: var(--primary); }
+  select, input { padding: 6px 9px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; }
+  select:focus, input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(26,86,219,0.15); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .card h2 { font-size: 15px; margin: 0 0 12px; padding-bottom: 7px; border-bottom: 1px solid #e5e7eb; color: var(--primary); }
+  .field { margin-bottom: 9px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 500; margin-bottom: 3px; }
+  .field input { width: 100%; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+  button { background: var(--primary); color: #fff; border: none; padding: 8px 15px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:hover { background: var(--primary-hover); }
+  button.secondary { background: #374151; }
+  button.outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+  button.danger { background: #dc2626; padding: 4px 9px; font-size: 12px; }
+  .summary-bar { background: var(--accent-bg); border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 18px; }
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; text-align: right; }
+  th { background: #f9fafb; font-weight: 600; color: #374151; }
+  th:first-child, td:first-child { text-align: center; font-weight: 600; background: #f9fafb; }
+  .toast { font-size: 13px; color: #059669; font-weight: 600; }
+  .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13.5px; font-weight: 600; color: #111827; }
+  .legend { display: flex; gap: 12px; font-size: 11.5px; font-weight: 500; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 12px; height: 3px; display: inline-block; border-radius: 2px; }
+  .stackup-section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+  .stackup-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .stackup-header h2 { margin: 0; font-size: 17px; color: #111827; }
+  .stackup-table th, .stackup-table td { text-align: center; }
+  .stackup-table input, .stackup-table select { width: 110px; text-align: center; }
+  .stackup-table input.name-in { width: 150px; text-align: left; }
+  .eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; margin-top: 14px; }
+  .eq-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; }
+  .eq-item .k { font-size: 11.5px; color: var(--muted); }
+  .eq-item .v { font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+</style>
+</head>
+<body><div class="container">
+  <div class="header-row">
+    <div>
+      <h1>PCB 材料 ANSYS 热-力耦合曲线与多叠层等效工具</h1>
+      <div class="subtitle">选择典型板材预设或录入 Datasheet 原始参数（缺失项留空），自动补全温变曲线、导出文件及计算整板叠层等效属性。</div>
+    </div>
+    <div class="preset-box">
+      <label for="presetSelect">常见品牌预设库：</label>
+      <select id="presetSelect" onchange="applyPreset()">
+        <option value="S1000-2M">生益 Shengyi S1000-2M (高Tg FR-4)</option>
+        <option value="IT-180A">台光 ITEQ IT-180A (高速无铅 FR-4)</option>
+        <option value="FR408HR">Isola FR408HR (低损耗中高速)</option>
+        <option value="RO4350B">罗杰斯 Rogers RO4350B (高频碳氢陶瓷)</option>
+        <option value="STD-FR4">标准 Tg135 FR-4 (常规消费电子)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. 基础信息与铺铜等效</h2>
+      <div class="field"><label>材料名称 (Material Name)</label><input type="text" id="matName" value="Shengyi_S1000_2M"></div>
+      <div class="field"><label>玻璃化转变温度 Tg (°C) *</label><input type="number" id="tg" value="180" step="1"></div>
+      <div class="field"><label>纯介质密度 (kg/m³)</label><input type="number" id="density" value="1920" step="10"></div>
+      <div class="field">
+        <label>单层铺铜体积分数 Cu Ratio (0 ~ 1)</label>
+        <input type="number" id="cuRatio" value="0" min="0" max="1" step="0.05">
+        <div class="hint">0 = 纯介质层；>0 = 单层等效</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. 常温刚度（弯曲模量 / 弯曲强度）</h2>
+      <div class="field"><label>X 向（经向 Warp）弯曲模量 (GPa)</label><input type="number" id="flexModX" value="25.0" step="0.1"></div>
+      <div class="field"><label>Y 向（纬向 Fill）弯曲模量 (GPa)</label><input type="number" id="flexModY" value="22.5" step="0.1"></div>
+      <div class="field"><label>X 向弯曲强度 (MPa) [模量留空时启用]</label><input type="number" id="flexStrX" placeholder="例如 500" step="1"></div>
+      <div class="field"><label>Y 向弯曲强度 (MPa) [模量留空时启用]</label><input type="number" id="flexStrY" placeholder="例如 450" step="1"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. 热膨胀系数 CTE (ppm/°C)</h2>
+      <div class="field"><label>Tg 以下 X 向 CTE (ppm/°C) *</label><input type="number" id="cteXPre" value="13.5" step="0.1"></div>
+      <div class="field"><label>Tg 以下 Y 向 CTE (ppm/°C)</label><input type="number" id="cteYPre" value="15.0" step="0.1"></div>
+      <div class="field">
+        <label>Tg 以上 X / Y 向 CTE (ppm/°C)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" id="cteXPost" placeholder="X (>Tg) 自动" step="0.1">
+          <input type="number" id="cteYPost" placeholder="Y (>Tg) 自动" step="0.1">
+        </div>
+      </div>
+      <div class="field">
+        <label>Tg 以下 / 以上 Z 向 CTE (ppm/°C)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" id="cteZPre" value="48" step="1">
+          <input type="number" id="cteZPost" value="235" step="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. 导热系数与比热容</h2>
+      <div class="field"><label>常温面外(Z向)导热系数 Kz (W/(m·K))</label><input type="number" id="kz25" value="0.35" step="0.01"></div>
+      <div class="field"><label>常温面内(X/Y向)导热系数 Kxy (W/(m·K))</label><input type="number" id="kxy25" placeholder="留空按 2.6×Kz 自动估算" step="0.01"></div>
+      <div class="field"><label>常温比热容 Cp (J/(kg·K))</label><input type="number" id="cp25" value="1050" step="10"></div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button onclick="calculate()">生成参数表与温变曲线</button>
+    <button class="outline" onclick="copyForAnsys()">复制表格 (可直接粘贴进 Excel/ANSYS)</button>
+    <button class="secondary" onclick="downloadCSV()">下载 CSV</button>
+    <button class="secondary" onclick="downloadXML()">下载 ANSYS MatML XML</button>
+    <span class="toast" id="toast"></span>
+  </div>
+
+  <div class="summary-bar" id="summaryBar"></div>
+
+  <div class="table-wrap">
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th>Temp (°C)</th><th>Ex (Pa)</th><th>Ey (Pa)</th><th>Ez (Pa)</th>
+          <th>NUxy</th><th>NUyz</th><th>NUxz</th><th>Gxy (Pa)</th><th>Gyz (Pa)</th><th>Gxz (Pa)</th>
+          <th>CTEx (1/°C)</th><th>CTEy (1/°C)</th><th>CTEz (1/°C)</th>
+          <th>Kx (W/m·K)</th><th>Ky (W/m·K)</th><th>Kz (W/m·K)</th><th>Cp (J/kg·K)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="charts-grid" id="chartsGrid"></div>
+
+  <div class="stackup-section">
+    <div class="stackup-header">
+      <div>
+        <h2>5. 多叠层整板等效计算器 (Stack-up Homogenization)</h2>
+        <div class="subtitle">基于经典层合板理论（CLT），按各层厚度与铺铜率计算整板等效面内刚度、弯曲刚度、CTE 与导热系数（25°C）。</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="outline" onclick="addStackupRow()">+ 添加叠层</button>
+        <button onclick="calcStackup()">计算整板等效属性</button>
+        <button class="secondary" onclick="copyStackupSummary()">复制等效参数</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-bottom:10px;">
+      <table class="stackup-table" id="stackupTable">
+        <thead>
+          <tr>
+            <th>层序</th><th>层名称 / 功能</th><th>材料类型</th><th>厚度 (mm)</th>
+            <th>铺铜比例 (0~1)</th><th>单层面内模量 Ex (GPa)</th><th>单层面内 CTE_x (ppm/°C)</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="stackupBody"></tbody>
+      </table>
+    </div>
+    <div class="eq-grid" id="eqResults"></div>
+  </div>
+</div><script>
+const PRESETS = {
+  "S1000-2M": { matName: "Shengyi_S1000_2M", tg: 180, density: 1920, flexModX: 25.0, flexModY: 22.5, flexStrX: "", flexStrY: "", cteXPre: 13.5, cteYPre: 15.0, cteXPost: "", cteYPost: "", cteZPre: 48, cteZPost: 235, kz25: 0.35, kxy25: "", cp25: 1050 },
+  "IT-180A": { matName: "ITEQ_IT_180A", tg: 175, density: 1900, flexModX: 24.5, flexModY: 22.0, flexStrX: "", flexStrY: "", cteXPre: 13.0, cteYPre: 14.5, cteXPost: "", cteYPost: "", cteZPre: 45, cteZPost: 230, kz25: 0.36, kxy25: "", cp25: 1050 },
+  "FR408HR": { matName: "Isola_FR408HR", tg: 190, density: 1880, flexModX: 24.0, flexModY: 21.5, flexStrX: "", flexStrY: "", cteXPre: 13.0, cteYPre: 14.0, cteXPost: "", cteYPost: "", cteZPre: 46, cteZPost: 220, kz25: 0.40, kxy25: "", cp25: 1080 },
+  "RO4350B": { matName: "Rogers_RO4350B", tg: 280, density: 1860, flexModX: 16.5, flexModY: 15.5, flexStrX: "", flexStrY: "", cteXPre: 10.0, cteYPre: 12.0, cteXPost: 11.0, cteYPost: 13.0, cteZPre: 32, cteZPost: 45, kz25: 0.69, kxy25: 0.85, cp25: 930 },
+  "STD-FR4": { matName: "Standard_FR4_Tg135", tg: 135, density: 1850, flexModX: 21.0, flexModY: 19.0, flexStrX: "", flexStrY: "", cteXPre: 15.0, cteYPre: 17.0, cteXPost: "", cteYPost: "", cteZPre: 60, cteZPost: 280, kz25: 0.28, kxy25: "", cp25: 1050 }
+};
+
+let currentRows = [];
+let currentMeta = {};
+let baseDielectric25 = {};
+let lastEqSummaryText = "";
+
+function applyPreset() {
+  const p = PRESETS[document.getElementById("presetSelect").value];
+  if (!p) return;
+  ["matName","tg","density","flexModX","flexModY","flexStrX","flexStrY","cteXPre","cteYPre","cteXPost","cteYPost","cteZPre","cteZPost","kz25","kxy25","cp25"].forEach(id => {
+    document.getElementById(id).value = p[id];
+  });
+  document.getElementById("cuRatio").value = 0;
+  calculate();
+}
+
+function getNum(id) {
+  const v = document.getElementById(id).value.trim();
+  return v === "" ? null : parseFloat(v);
+}
+
+function interp1d(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
+  for (let i = 0; i < xs.length - 1; i++) {
+    if (x >= xs[i] && x <= xs[i + 1]) return ys[i] + ((x - xs[i]) / (xs[i + 1] - xs[i])) * (ys[i + 1] - ys[i]);
+  }
+  return ys[0];
+}function calculate() {
+  const matName = document.getElementById("matName").value.trim() || "FR4_Custom";
+  const tg = getNum("tg") ?? 170.0;
+  const density = getNum("density") ?? 1900.0;
+  const cuRatio = Math.min(1, Math.max(0, getNum("cuRatio") ?? 0));
+
+  const mx = getNum("flexModX"), my = getNum("flexModY");
+  const sx = getNum("flexStrX"), sy = getNum("flexStrY");
+
+  let ex25, ey25, stiffSource;
+  if (mx !== null || my !== null) {
+    ex25 = (mx !== null ? mx : my) * 1e9; ey25 = (my !== null ? my : mx) * 1e9; stiffSource = "由弯曲模量直取";
+  } else if (sx !== null || sy !== null) {
+    ex25 = (sx !== null ? sx : sy) * 50.0 * 1e6; ey25 = (sy !== null ? sy : sx) * 50.0 * 1e6; stiffSource = "由弯曲强度 ×50 推算";
+  } else {
+    ex25 = 23.0e9; ey25 = 21.0e9; stiffSource = "典型 FR-4 经纬向默认值";
+  }
+
+  const eXyMean = Math.sqrt(ex25 * ey25);
+  const ez25 = 0.42 * eXyMean, gxy25 = 0.38 * eXyMean, gxz25 = 0.36 * ez25, gyz25 = gxz25;
+  const cx1Ppm = getNum("cteXPre") ?? 14.0, cy1Ppm = getNum("cteYPre") ?? cx1Ppm;
+  const cx2Ppm = getNum("cteXPost") ?? (cx1Ppm * 0.92), cy2Ppm = getNum("cteYPost") ?? (cy1Ppm * 0.92);
+  const cz1Ppm = getNum("cteZPre") ?? (0.5 * (cx1Ppm + cy1Ppm) * 4.1), cz2Ppm = getNum("cteZPost") ?? (cz1Ppm * 5.0);
+  const cx1 = cx1Ppm * 1e-6, cy1 = cy1Ppm * 1e-6, cx2 = cx2Ppm * 1e-6, cy2 = cy2Ppm * 1e-6, cz1 = cz1Ppm * 1e-6, cz2 = cz2Ppm * 1e-6;
+  const kzBase = getNum("kz25") ?? 0.30, kxyBase = getNum("kxy25") ?? (kzBase * 2.6), cpBase = getNum("cp25") ?? 1050.0;
+
+  baseDielectric25 = { ex: ex25, ey: ey25, ez: ez25, nuxy: 0.13, ctex: cx1, ctey: cy1, ctez: cz1, kx: kxyBase, ky: kxyBase, kz: kzBase, rho: density, cp: cpBase };
+
+  const temps = Array.from(new Set([-40, 25, +(tg - 20).toFixed(1), +tg.toFixed(1), +(tg + 20).toFixed(1), 260])).sort((a, b) => a - b);
+  const dtAnchors = [-210, -145, -20, 0, 20, 90];
+  const kXyAnchors = [1.08, 1.00, 0.88, 0.55, 0.22, 0.20], kZAnchors = [1.12, 1.00, 0.80, 0.45, 0.12, 0.10];
+  const nuxyAnchors = [0.12, 0.13, 0.14, 0.16, 0.18, 0.18], nuxzAnchors = [0.35, 0.38, 0.40, 0.42, 0.44, 0.44];
+  const tcAnchors = [0.95, 1.00, 1.04, 1.02, 0.96, 0.94], cpAnchors = [0.85, 1.00, 1.12, 1.18, 1.22, 1.25];
+
+  const eCu = 115e9, nuCu = 0.34, cteCu = 17.0e-6, rhoCu = 8930.0, kCu = 395.0, cpCu = 385.0;
+  const gCu = eCu / (2 * (1 + nuCu)), vCu = cuRatio, vD = 1.0 - vCu, rhoEff = vCu * rhoCu + vD * density;
+
+  currentRows = temps.map(t => {
+    const dt = t - tg;
+    const kXy = interp1d(dt, dtAnchors, kXyAnchors), kZ = interp1d(dt, dtAnchors, kZAnchors);
+    const fTc = interp1d(dt, dtAnchors, tcAnchors), fCp = interp1d(dt, dtAnchors, cpAnchors);
+    const exD = ex25 * kXy, eyD = ey25 * kXy, ezD = ez25 * kZ, gxyD = gxy25 * kXy, gxzD = gxz25 * kZ, gyzD = gyz25 * kZ;
+    const nuxyD = interp1d(dt, dtAnchors, nuxyAnchors), nuxzD = interp1d(dt, dtAnchors, nuxzAnchors), nuyzD = nuxzD;
+    const wTg = Math.min(1, Math.max(0, (t - (tg - 10)) / 20));
+    const ctexD = cx1 * (1 - wTg) + cx2 * wTg, cteyD = cy1 * (1 - wTg) + cy2 * wTg, ctezD = cz1 * (1 - wTg) + cz2 * wTg;
+    const kxD = kxyBase * fTc, kyD = kxD, kzD = kzBase * fTc, cpD = cpBase * fCp;
+
+    let ex, ey, ez, gxy, gxz, gyz, nuxy, nuxz, nuyz, ctex, ctey, ctez, kx, ky, kz, cp;
+    if (vCu > 0) {
+      ex = vCu * eCu + vD * exD; ey = vCu * eCu + vD * eyD; ez = 1.0 / (vCu / eCu + vD / ezD);
+      gxy = vCu * gCu + vD * gxyD; gxz = 1.0 / (vCu / gCu + vD / gxzD); gyz = 1.0 / (vCu / gCu + vD / gyzD);
+      nuxy = vCu * nuCu + vD * nuxyD; nuxz = vCu * nuCu + vD * nuxzD; nuyz = vCu * nuCu + vD * nuyzD;
+      ctex = (vCu * eCu * cteCu + vD * exD * ctexD) / ex; ctey = (vCu * eCu * cteCu + vD * eyD * cteyD) / ey; ctez = vCu * cteCu + vD * ctezD;
+      kx = vCu * kCu + vD * kxD; ky = vCu * kCu + vD * kyD; kz = 1.0 / (vCu / kCu + vD / kzD);
+      cp = (vCu * rhoCu * cpCu + vD * density * cpD) / rhoEff;
+    } else {
+      ex = exD; ey = eyD; ez = ezD; gxy = gxyD; gxz = gxzD; gyz = gyzD;
+      nuxy = nuxyD; nuxz = nuxzD; nuyz = nuyzD; ctex = ctexD; ctey = cteyD; ctez = ctezD;
+      kx = kxD; ky = kyD; kz = kzD; cp = cpD;
+    }
+
+    const detCheck = 1.0 - (nuxy ** 2) * (ey / ex) - (nuyz ** 2) * (ez / ey) - (nuxz ** 2) * (ez / ex) - 2.0 * nuxy * nuyz * nuxz * (ez / ex);
+    if (detCheck <= 0.05) {
+      const scale = Math.sqrt(0.85 / Math.max(1.0 - detCheck, 1e-6));
+      nuxz = +(nuxz * scale).toFixed(3); nuyz = +(nuyz * scale).toFixed(3);
+    }
+    return {
+      Temp_C: t, Ex_Pa: +ex.toFixed(1), Ey_Pa: +ey.toFixed(1), Ez_Pa: +ez.toFixed(1),
+      NUxy: +nuxy.toFixed(4), NUyz: +nuyz.toFixed(4), NUxz: +nuxz.toFixed(4),
+      Gxy_Pa: +gxy.toFixed(1), Gyz_Pa: +gyz.toFixed(1), Gxz_Pa: +gxz.toFixed(1),
+      CTEx: +ctex.toFixed(8), CTEy: +ctey.toFixed(8), CTEz: +ctez.toFixed(8),
+      Kx: +kx.toFixed(4), Ky: +ky.toFixed(4), Kz: +kz.toFixed(4), Cp: +cp.toFixed(2)
+    };
+  });
+
+  currentMeta = { matName, tg, rhoEff: +rhoEff.toFixed(1), stiffSource, cz1Ppm: +cz1Ppm.toFixed(1), cz2Ppm: +cz2Ppm.toFixed(1) };
+  document.getElementById("summaryBar").innerHTML =
+    `<span><strong>材料名称：</strong>${matName}</span><span><strong>等效密度：</strong>${currentMeta.rhoEff} kg/m³</span>` +
+    `<span><strong>刚度来源：</strong>${stiffSource}</span><span><strong>Z向 CTE 补全：</strong>&lt;Tg ${currentMeta.cz1Ppm} → &gt;Tg ${currentMeta.cz2Ppm} ppm/°C</span>`;
+
+  document.querySelector("#resultTable tbody").innerHTML = currentRows.map(r =>
+    `<tr><td>${r.Temp_C}</td><td>${r.Ex_Pa.toExponential(3)}</td><td>${r.Ey_Pa.toExponential(3)}</td><td>${r.Ez_Pa.toExponential(3)}</td>` +
+    `<td>${r.NUxy}</td><td>${r.NUyz}</td><td>${r.NUxz}</td><td>${r.Gxy_Pa.toExponential(3)}</td><td>${r.Gyz_Pa.toExponential(3)}</td><td>${r.Gxz_Pa.toExponential(3)}</td>` +
+    `<td>${r.CTEx.toExponential(3)}</td><td>${r.CTEy.toExponential(3)}</td><td>${r.CTEz.toExponential(3)}</td>` +
+    `<td>${r.Kx}</td><td>${r.Ky}</td><td>${r.Kz}</td><td>${r.Cp}</td></tr>`
+  ).join("");
+
+  renderCharts();
+  calcStackup();
+}function buildSvgChart(title, unit, seriesList, tgVal) {
+  const W = 560, H = 220, padL = 52, padR = 18, padT = 16, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const temps = currentRows.map(r => r.Temp_C);
+  const tMin = Math.min(...temps), tMax = Math.max(...temps);
+
+  let allVals = [];
+  seriesList.forEach(s => currentRows.forEach(r => allVals.push(r[s.key] * s.scale)));
+  let yMin = Math.min(...allVals), yMax = Math.max(...allVals);
+  if (yMax === yMin) { yMin *= 0.9; yMax *= 1.1; }
+  const yPad = (yMax - yMin) * 0.12;
+  yMin = Math.max(0, yMin - yPad);
+  yMax = yMax + yPad;
+
+  const mapX = t => padL + ((t - tMin) / (tMax - tMin || 1)) * plotW;
+  const mapY = v => padT + plotH - ((v - yMin) / (yMax - yMin || 1)) * plotH;
+
+  let gridLines = "";
+  for (let i = 0; i <= 4; i++) {
+    const yVal = yMin + (i / 4) * (yMax - yMin);
+    const yPos = mapY(yVal).toFixed(1);
+    gridLines += `<line x1="${padL}" y1="${yPos}" x2="${W - padR}" y2="${yPos}" stroke="#e5e7eb" stroke-dasharray="3,3"/>`;
+    gridLines += `<text x="${padL - 6}" y="${+yPos + 4}" text-anchor="end" font-size="10.5" fill="#6b7280">${yVal.toFixed(yVal >= 100 ? 0 : 2)}</text>`;
+  }
+
+  let xTicks = temps.map(t => {
+    const xPos = mapX(t).toFixed(1);
+    return `<text x="${xPos}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="#6b7280">${t}°</text>`;
+  }).join("");
+
+  let tgLine = "";
+  if (tgVal >= tMin && tgVal <= tMax) {
+    const xTg = mapX(tgVal).toFixed(1);
+    tgLine = `<line x1="${xTg}" y1="${padT}" x2="${xTg}" y2="${padT + plotH}" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="4,3"/>` +
+             `<text x="${+xTg + 4}" y="${padT + 11}" font-size="10.5" font-weight="bold" fill="#ef4444">Tg=${tgVal}°C</text>`;
+  }
+
+  const paths = seriesList.map(s => {
+    const pts = currentRows.map(r => `${mapX(r.Temp_C).toFixed(1)},${mapY(r[s.key] * s.scale).toFixed(1)}`);
+    const dots = currentRows.map(r => {
+      const val = (r[s.key] * s.scale).toFixed(2);
+      return `<circle cx="${mapX(r.Temp_C).toFixed(1)}" cy="${mapY(r[s.key] * s.scale).toFixed(1)}" r="3.2" fill="${s.color}"><title>${s.label} (${r.Temp_C}°C): ${val} ${unit}</title></circle>`;
+    }).join("");
+    return `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${pts.join(" ")}"/>${dots}`;
+  }).join("");
+
+  const legendHtml = seriesList.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join("");
+  return `<div class="chart-card"><div class="chart-header"><span>${title} (${unit})</span><div class="legend">${legendHtml}</div></div>` +
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" height="auto">${gridLines}${xTicks}${tgLine}` +
+    `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#9ca3af"/>` +
+    `<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#9ca3af"/>${paths}</svg></div>`;
+}
+
+function renderCharts() {
+  if (!currentRows.length) return;
+  const tg = currentMeta.tg;
+  const c1 = buildSvgChart("弹性模量温变曲线 E(T)", "GPa", [
+    { key: "Ex_Pa", label: "Ex", scale: 1e-9, color: "#1a56db" },
+    { key: "Ey_Pa", label: "Ey", scale: 1e-9, color: "#10b981" },
+    { key: "Ez_Pa", label: "Ez", scale: 1e-9, color: "#f59e0b" }
+  ], tg);
+  const c2 = buildSvgChart("热膨胀系数温变曲线 CTE(T)", "ppm/°C", [
+    { key: "CTEx", label: "CTEx", scale: 1e6, color: "#1a56db" },
+    { key: "CTEy", label: "CTEy", scale: 1e6, color: "#10b981" },
+    { key: "CTEz", label: "CTEz", scale: 1e6, color: "#ef4444" }
+  ], tg);
+  const c3 = buildSvgChart("导热系数温变曲线 K(T)", "W/(m·K)", [
+    { key: "Kx", label: "Kx/Ky", scale: 1, color: "#8b5cf6" },
+    { key: "Kz", label: "Kz", scale: 1, color: "#06b6d4" }
+  ], tg);
+  const c4 = buildSvgChart("比热容温变曲线 Cp(T)", "J/(kg·K)", [
+    { key: "Cp", label: "Cp", scale: 1, color: "#ec4899" }
+  ], tg);
+  document.getElementById("chartsGrid").innerHTML = c1 + c2 + c3 + c4;
+}let stackupLayers = [
+  { name: "L1 Top 信号层 (1oz)", type: "active", thick: 0.035, cu: 0.35 },
+  { name: "PP1 半固化片 (1080×2)", type: "active", thick: 0.140, cu: 0.00 },
+  { name: "L2 GND 接地层 (1oz)", type: "active", thick: 0.035, cu: 0.85 },
+  { name: "Core 芯板介质", type: "active", thick: 1.180, cu: 0.00 },
+  { name: "L3 PWR 电源层 (1oz)", type: "active", thick: 0.035, cu: 0.80 },
+  { name: "PP2 半固化片 (1080×2)", type: "active", thick: 0.140, cu: 0.00 },
+  { name: "L4 Bottom 信号层 (1oz)", type: "active", thick: 0.035, cu: 0.30 }
+];
+
+function renderStackupTable() {
+  const d = baseDielectric25, eCu = 115e9, cteCu = 17e-6;
+  document.getElementById("stackupBody").innerHTML = stackupLayers.map((l, idx) => {
+    const exD = l.type === "solder_mask" ? 3.5e9 : (d.ex || 24e9);
+    const ctexD = l.type === "solder_mask" ? 55e-6 : (d.ctex || 14e-6);
+    const vCu = l.type === "solder_mask" ? 0 : l.cu;
+    const exLayer = vCu * eCu + (1 - vCu) * exD;
+    const ctexLayer = (vCu * eCu * cteCu + (1 - vCu) * exD * ctexD) / exLayer;
+    return `<tr><td>${idx + 1}</td>` +
+      `<td><input class="name-in" type="text" value="${l.name}" onchange="updateLayer(${idx},'name',this.value)"></td>` +
+      `<td><select onchange="updateLayer(${idx},'type',this.value)">` +
+      `<option value="active" ${l.type === "active" ? "selected" : ""}>当前板材介质</option>` +
+      `<option value="solder_mask" ${l.type === "solder_mask" ? "selected" : ""}>阻焊油墨</option></select></td>` +
+      `<td><input type="number" step="0.005" min="0.001" value="${l.thick}" onchange="updateLayer(${idx},'thick',parseFloat(this.value))"></td>` +
+      `<td><input type="number" step="0.05" min="0" max="1" value="${vCu}" ${l.type === "solder_mask" ? "disabled" : ""} onchange="updateLayer(${idx},'cu',parseFloat(this.value))"></td>` +
+      `<td>${(exLayer / 1e9).toFixed(2)}</td><td>${(ctexLayer * 1e6).toFixed(2)}</td>` +
+      `<td><button class="danger" onclick="removeStackupRow(${idx})">删除</button></td></tr>`;
+  }).join("");
+}
+
+function updateLayer(idx, key, val) {
+  if (key === "thick" && (!val || val <= 0)) val = 0.01;
+  if (key === "cu") val = Math.min(1, Math.max(0, val || 0));
+  stackupLayers[idx][key] = val; calcStackup();
+}
+function addStackupRow() { stackupLayers.push({ name: `新增叠层 ${stackupLayers.length + 1}`, type: "active", thick: 0.10, cu: 0.0 }); calcStackup(); }
+function removeStackupRow(idx) { if (stackupLayers.length > 1) { stackupLayers.splice(idx, 1); calcStackup(); } }
+
+function calcStackup() {
+  renderStackupTable();
+  const d = baseDielectric25; if (!d.ex) return;
+  const eCu = 115e9, cteCu = 17e-6, rhoCu = 8930, kCu = 395, cpCu = 385;
+  let totalH = stackupLayers.reduce((s, l) => s + l.thick, 0);
+  let zCur = -totalH / 2.0, sumExH = 0, sumEyH = 0, sumExCtexH = 0, sumEyCteyH = 0, sumCtezH = 0, sumKxH = 0, sumKyH = 0, sumHOverKz = 0, sumMass = 0, sumMassCp = 0, d11 = 0, d22 = 0;
+
+  stackupLayers.forEach(l => {
+    const h = l.thick, z0 = zCur, z1 = zCur + h; zCur = z1;
+    const isSM = l.type === "solder_mask";
+    const exD = isSM ? 3.5e9 : d.ex, eyD = isSM ? 3.5e9 : d.ey;
+    const ctexD = isSM ? 55e-6 : d.ctex, cteyD = isSM ? 55e-6 : d.ctey, ctezD = isSM ? 65e-6 : d.ctez;
+    const kxD = isSM ? 0.25 : d.kx, kyD = isSM ? 0.25 : d.ky, kzD = isSM ? 0.25 : d.kz;
+    const rhoD = isSM ? 1400 : d.rho, cpD = isSM ? 1100 : d.cp;
+    const vCu = isSM ? 0 : l.cu, vD = 1 - vCu;
+
+    const exL = vCu * eCu + vD * exD, eyL = vCu * eCu + vD * eyD;
+    const ctexL = (vCu * eCu * cteCu + vD * exD * ctexD) / exL, cteyL = (vCu * eCu * cteCu + vD * eyD * cteyD) / eyL;
+    const ctezL = vCu * cteCu + vD * ctezD;
+    const kxL = vCu * kCu + vD * kxD, kyL = vCu * kCu + vD * kyD, kzL = 1.0 / (vCu / kCu + vD / kzD);
+    const rhoL = vCu * rhoCu + vD * rhoD, cpL = (vCu * rhoCu * cpCu + vD * rhoD * cpD) / rhoL;
+
+    sumExH += exL * h; sumEyH += eyL * h; sumExCtexH += exL * ctexL * h; sumEyCteyH += eyL * cteyL * h; sumCtezH += ctezL * h;
+    sumKxH += kxL * h; sumKyH += kyL * h; sumHOverKz += h / kzL; sumMass += rhoL * h; sumMassCp += rhoL * cpL * h;
+    const iz = (Math.pow(z1, 3) - Math.pow(z0, 3)) / 3.0;
+    d11 += exL * iz; d22 += eyL * iz;
+  });
+
+  const exEq = sumExH / totalH, eyEq = sumEyH / totalH;
+  const eFlexX = (12.0 * d11) / Math.pow(totalH, 3), eFlexY = (12.0 * d22) / Math.pow(totalH, 3);
+  const items = [
+    { k: "整板总厚度 H", v: `${totalH.toFixed(3)} mm` },
+    { k: "等效平均密度 ρ", v: `${(sumMass / totalH).toFixed(1)} kg/m³` },
+    { k: "等效面内拉伸模量 Ex / Ey", v: `${(exEq / 1e9).toFixed(2)} / ${(eyEq / 1e9).toFixed(2)} GPa` },
+    { k: "等效弯曲模量 E_flex (X / Y)", v: `${(eFlexX / 1e9).toFixed(2)} / ${(eFlexY / 1e9).toFixed(2)} GPa` },
+    { k: "等效面内 CTE (X / Y)", v: `${((sumExCtexH / sumExH) * 1e6).toFixed(2)} / ${((sumEyCteyH / sumEyH) * 1e6).toFixed(2)} ppm/°C` },
+    { k: "等效面外 CTE (Z)", v: `${((sumCtezH / totalH) * 1e6).toFixed(2)} ppm/°C` },
+    { k: "等效面内导热 Kx / Ky", v: `${(sumKxH / totalH).toFixed(2)} / ${(sumKyH / totalH).toFixed(2)} W/(m·K)` },
+    { k: "等效面外导热 Kz", v: `${(totalH / sumHOverKz).toFixed(3)} W/(m·K)` },
+    { k: "等效比热容 Cp", v: `${(sumMassCp / sumMass).toFixed(1)} J/(kg·K)` }
+  ];
+  lastEqSummaryText = items.map(i => `${i.k}: ${i.v}`).join("\n");
+  document.getElementById("eqResults").innerHTML = items.map(i => `<div class="eq-item"><div class="k">${i.k}</div><div class="v">${i.v}</div></div>`).join("");
+}
+
+function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; setTimeout(() => { el.textContent = ""; }, 3000); }
+function copyStackupSummary() { if (lastEqSummaryText) navigator.clipboard.writeText(lastEqSummaryText).then(() => showToast("已复制整板叠层等效参数！")); }
+function copyForAnsys() {
+  if (!currentRows.length) return;
+  const h = Object.keys(currentRows[0]);
+  navigator.clipboard.writeText([h.join("\t"), ...currentRows.map(r => h.map(k => r[k]).join("\t"))].join("\n")).then(() => showToast("已复制单层参数表！"));
+}
+function downloadFile(name, content, mime) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([content], { type: mime })); a.download = name; a.click(); }
+function downloadCSV() {
+  if (!currentRows.length) return;
+  const h = Object.keys(currentRows[0]);
+  downloadFile(`${currentMeta.matName}_ANSYS_Table.csv`, "\uFEFF" + [h.join(","), ...currentRows.map(r => h.map(k => r[k]).join(","))].join("\n"), "text/csv;charset=utf-8;");
+}
+function downloadXML() {
+  if (!currentRows.length) return;
+  const makeProp = (name, keys, units) => `      <PropertyData property="${name}">\n` + keys.map((k, i) => `        <Data format="float">${currentRows.map(r => r[k]).join(",")}<Qualifier name="Variable Type">${k === "Temp_C" ? "Independent" : "Dependent"}</Qualifier><Units><Unit>${units[i]}</Unit></Units></Data>`).join("\n") + `\n      </PropertyData>`;
+  const xml = `<?xml version="1.0" encoding="utf-8"?>\n<EngineeringData>\n  <Materials>\n    <MatML_Doc>\n      <Material>\n        <BulkDetails>\n          <Name>${currentMeta.matName}</Name>\n          <PropertyData property="Density"><Data format="float">${currentMeta.rhoEff}<Units><Unit>kg m^-3</Unit></Units></Data></PropertyData>\n${makeProp("Orthotropic Elasticity", ["Ex_Pa","Ey_Pa","Ez_Pa","NUxy","NUyz","NUxz","Gxy_Pa","Gyz_Pa","Gxz_Pa","Temp_C"], ["Pa","Pa","Pa","","","","Pa","Pa","Pa","C"])}\n${makeProp("Orthotropic Instantaneous Coefficient of Thermal Expansion", ["CTEx","CTEy","CTEz","Temp_C"], ["C^-1","C^-1","C^-1","C"])}\n${makeProp("Orthotropic Thermal Conductivity", ["Kx","Ky","Kz","Temp_C"], ["W m^-1 C^-1","W m^-1 C^-1","W m^-1 C^-1","C"])}\n${makeProp("Specific Heat", ["Cp","Temp_C"], ["J kg^-1 C^-1","C"])}\n        </BulkDetails>\n      </Material>\n    </MatML_Doc>\n  </Materials>\n</EngineeringData>`;
+  downloadFile(`${currentMeta.matName}_ANSYS_Import.xml`, xml, "application/xml;charset=utf-8;");
+}
+window.onload = applyPreset;
+</script>
+</body>
+</html>
+
